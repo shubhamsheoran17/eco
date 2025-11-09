@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ project.title }}{% endblock %}
+
+{% block content %}
+<div class="card">
+    {% if project.image %}
+        <img src="{{ project.image.url }}" alt="{{ project.title }}" style="width: 100%; max-height: 400px; object-fit: cover; border-radius: 4px; margin-bottom: 1rem;">
+    {% endif %}
+    <h1>{{ project.title }}</h1>
+    <p><strong>Status:</strong> {{ project.get_status_display }}</p>
+    <p><strong>Creator:</strong> <a href="{% url 'profiles:detail' username=project.creator.username %}">{{ project.creator.username }}</a></p>
+    <p><strong>Created:</strong> {{ project.created_at|date:"F d, Y" }}</p>
+    {% if project.start_date %}
+        <p><strong>Start Date:</strong> {{ project.start_date }}</p>
+    {% endif %}
+    {% if project.end_date %}
+        <p><strong>End Date:</strong> {{ project.end_date }}</p>
+    {% endif %}
+    {% if project.tags %}
+        <p><strong>Tags:</strong> {{ project.tags|join:", " }}</p>
+    {% endif %}
+    <p><strong>Members:</strong> {{ project.members.count }}</p>
+    
+    <div style="margin: 1.5rem 0;">
+        {{ project.description|linebreaks }}
+    </div>
+    
+    <div style="display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid rgba(255,255,255,0.1);">
+        {% if user == project.creator or user in project.members.all %}
+            <a href="{% url 'projects:chat' pk=project.pk %}" class="btn" style="background: linear-gradient(135deg, #17a2b8, #138496);">
+                💬 Project Chat
+            </a>
+        {% endif %}
+        
+        {% if user == project.creator %}
+            <a href="{% url 'projects:update' pk=project.pk %}" class="btn">Edit Project</a>
+            <a href="{% url 'projects:manage_requests' pk=project.pk %}" class="btn">
+                Manage Requests
+                {% if pending_requests %}
+                    <span style="background: var(--accent-2); color: var(--bg-900); padding: 0.2rem 0.5rem; border-radius: 10px; margin-left: 0.5rem; font-size: 0.85rem;">{{ pending_requests.count }}</span>
+                {% endif %}
+            </a>
+            <a href="{% url 'projects:delete' pk=project.pk %}" class="btn btn-danger">Delete</a>
+        {% elif user.is_authenticated %}
+            {% if user in project.members.all %}
+                <span style="padding: 0.65rem 1.25rem; background: rgba(45,134,89,0.2); color: var(--accent-2); border-radius: 12px; font-weight: 600;">✓ You're a member</span>
+            {% elif pending_request %}
+                <span style="padding: 0.65rem 1.25rem; background: rgba(23,162,184,0.2); color: #bfe9ff; border-radius: 12px; font-weight: 600;">⏳ Request pending...</span>
+            {% else %}
+                <form method="post" action="{% url 'projects:request_join' pk=project.pk %}" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn">Request to Join</button>
+                </form>
+            {% endif %}
+        {% endif %}
+    </div>
+    
+    {% if user == project.creator and pending_requests %}
+        <div style="margin-top: 2rem; padding: 1rem; background: rgba(23,162,184,0.1); border-radius: 12px; border: 1px solid rgba(23,162,184,0.3);">
+            <h3 style="color: #bfe9ff; margin-bottom: 1rem;">Pending Join Requests ({{ pending_requests.count }})</h3>
+            <div style="display: flex; flex-direction: column; gap: 1rem;">
+                {% for req in pending_requests|slice:":3" %}
+                    <div style="padding: 1rem; background: rgba(255,255,255,0.03); border-radius: 8px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                            <div>
+                                <a href="{% url 'profiles:detail' username=req.user.username %}" style="color: var(--accent-2); text-decoration: none; font-weight: 600;">{{ req.user.username }}</a>
+                                <span style="color: var(--muted); font-size: 0.9rem; display: block; margin-top: 0.25rem;">{{ req.created_at|timesince }} ago</span>
+                                {% if req.message %}
+                                    <p style="color: var(--muted); margin-top: 0.5rem; font-size: 0.9rem;">{{ req.message }}</p>
+                                {% endif %}
+                            </div>
+                            <div style="display: flex; gap: 0.5rem;">
+                                <form method="post" action="{% url 'projects:approve_request' pk=req.pk %}" style="display: inline;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn" style="padding: 0.5rem 1rem; font-size: 0.85rem;">Approve</button>
+                                </form>
+                                <form method="post" action="{% url 'projects:reject_request' pk=req.pk %}" style="display: inline;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">Reject</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+                {% if pending_requests.count > 3 %}
+                    <a href="{% url 'projects:manage_requests' pk=project.pk %}" class="btn btn-secondary" style="margin-top: 0.5rem;">View All Requests</a>
+                {% endif %}
+            </div>
+        </div>
+    {% endif %}
+    
+</div>
+
+<!-- Team Section -->
+<div class="card">
+    <h2 style="color: var(--accent-2); margin-bottom: 1.5rem;">👥 Project Team ({{ project.members.count|add:1 }})</h2>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem;">
+        <!-- Creator -->
+        <div class="card" style="padding: 1rem; text-align: center;">
+            {% if project.creator.avatar %}
+                <img src="{{ project.creator.avatar.url }}" alt="{{ project.creator.username }}" style="width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 3px solid #ffc107; margin-bottom: 0.5rem;">
+            {% else %}
+                <div style="width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #ffc107, #fd7e14); display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.5rem; margin: 0 auto 0.5rem; border: 3px solid #ffc107;">
+                    {{ project.creator.username|first|upper }}
+                </div>
+            {% endif %}
+            <h4 style="margin: 0; color: var(--accent-2);">
+                <a href="{% url 'profiles:detail' username=project.creator.username %}" style="color: inherit; text-decoration: none;">{{ project.creator.username }}</a>
+            </h4>
+            <span style="background: #ffc107; color: #000; padding: 0.2rem 0.5rem; border-radius: 8px; font-size: 0.75rem; font-weight: 600;">Creator</span>
+        </div>
+        
+        <!-- Members -->
+        {% for member in project.members.all %}
+            <div class="card" style="padding: 1rem; text-align: center;">
+                {% if member.avatar %}
+                    <img src="{{ member.avatar.url }}" alt="{{ member.username }}" style="width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent); margin-bottom: 0.5rem;">
+                {% else %}
+                    <div style="width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.5rem; margin: 0 auto 0.5rem; border: 2px solid var(--accent);">
+                        {{ member.username|first|upper }}
+                    </div>
+                {% endif %}
+                <h4 style="margin: 0; color: var(--accent-2);">
+                    <a href="{% url 'profiles:detail' username=member.username %}" style="color: inherit; text-decoration: none;">{{ member.username }}</a>
+                </h4>
+                <span style="color: var(--muted); font-size: 0.8rem;">Member</span>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Project Updates -->
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <h2 style="color: var(--accent-2); margin: 0;">📝 Project Updates</h2>
+        {% if user == project.creator or user in project.members.all %}
+            <a href="{% url 'projects:update_create' pk=project.pk %}" class="btn">➕ Add Update</a>
+        {% endif %}
+    </div>
+    
+    {% for update in project.updates.all %}
+        <div class="card" style="margin-bottom: 1.5rem; padding: 1.5rem;">
+            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+                {% if update.author.avatar %}
+                    <img src="{{ update.author.avatar.url }}" alt="{{ update.author.username }}" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent);">
+                {% else %}
+                    <div style="width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1rem; border: 2px solid var(--accent);">
+                        {{ update.author.username|first|upper }}
+                    </div>
+                {% endif %}
+                <div>
+                    <h4 style="margin: 0; color: var(--accent-2);">
+                        <a href="{% url 'profiles:detail' username=update.author.username %}" style="color: inherit; text-decoration: none;">{{ update.author.username }}</a>
+                    </h4>
+                    <span style="color: rgba(255,255,255,0.6); font-size: 0.85rem;">{{ update.created_at|date:"F d, Y g:i A" }}</span>
+                </div>
+            </div>
+            <div style="color: var(--muted); line-height: 1.6;">
+                {{ update.content|linebreaks }}
+            </div>
+        </div>
+    {% empty %}
+        <div style="text-align: center; padding: 3rem; color: var(--muted);">
+            <div style="font-size: 3rem; margin-bottom: 1rem;">📝</div>
+            <p style="font-size: 1.2rem; margin-bottom: 0.5rem;">No updates yet</p>
+            <p>Share progress and milestones with your team!</p>
+            {% if user == project.creator or user in project.members.all %}
+                <a href="{% url 'projects:update_create' pk=project.pk %}" class="btn" style="margin-top: 1rem;">Add First Update</a>
+            {% endif %}
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}
+

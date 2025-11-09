@@ -1,0 +1,271 @@
+{% extends 'base.html' %}
+
+{% block title %}Messages{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 800px; margin: 0 auto;">
+    <div style="text-align: center; margin-bottom: 2rem;">
+        <h1 style="color: var(--accent-2); margin-bottom: 0.5rem;">💬 Your Conversations</h1>
+        <p style="color: var(--muted); margin-bottom: 1.5rem;">Stay connected with the sustainability community</p>
+        <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; align-items: center;">
+            <a href="{% url 'messaging:find_users' %}" class="btn" style="display: inline-flex; align-items: center; gap: 0.5rem; position: relative; z-index: 10;">
+                <span>👥</span> Find Members
+            </a>
+            {% if conversations and total_unread > 0 %}
+                <form method="post" action="{% url 'messaging:mark_all_read' %}" style="display: inline-block; position: relative; z-index: 10;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                        <span>✓</span> Mark All Read ({{ total_unread }})
+                    </button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+    
+    {% if conversations %}
+        <div style="display: flex; flex-direction: column; gap: 1rem;">
+            {% for conversation in conversations %}
+                {% for participant in conversation.participants.all %}
+                    {% if participant != user %}
+                        <div class="card conversation-card" style="padding: 0; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); border: 1px solid rgba(255,255,255,0.05); position: relative; overflow: hidden;">
+                            <a href="{% url 'messaging:conversation_detail' pk=conversation.pk %}" style="text-decoration: none; color: inherit; display: block; padding: 1.5rem; position: relative; z-index: 2;">
+                                <div style="display: flex; align-items: center; gap: 1rem;">
+                                    <!-- Avatar with status -->
+                                    <div style="position: relative; flex-shrink: 0;">
+                                        {% if participant.avatar %}
+                                            <img src="{{ participant.avatar.url }}" alt="{{ participant.username }}" style="width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 3px solid var(--accent);">
+                                        {% else %}
+                                            <div style="width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.4rem; border: 3px solid var(--accent); color: white;">
+                                                {{ participant.username|first|upper }}
+                                            </div>
+                                        {% endif %}
+                                        <!-- Online status indicator -->
+                                        {% if participant.last_login and participant.last_login|timesince|slice:':1' == '0' %}
+                                            <div style="position: absolute; bottom: 2px; right: 2px; width: 18px; height: 18px; background: var(--accent-2); border: 3px solid var(--bg-800); border-radius: 50%;"></div>
+                                        {% endif %}
+                                    </div>
+                                    
+                                    <!-- Conversation Info -->
+                                    <div style="flex: 1; min-width: 0;">
+                                        <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
+                                            <h3 style="margin: 0; color: var(--accent-2); font-size: 1.1rem; font-weight: 600;">{{ participant.username }}</h3>
+                                            {% if participant.get_full_name %}
+                                                <span style="color: var(--muted); font-size: 0.85rem; font-weight: 500;">({{ participant.get_full_name }})</span>
+                                            {% endif %}
+                                        </div>
+                                        
+                                        <!-- Last message preview -->
+                                        {% with conversation.messages.last as last_message %}
+                                            {% if last_message %}
+                                                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                                                    <span style="color: {% if last_message.sender == user %}var(--accent-2){% else %}rgba(255,255,255,0.7){% endif %}; font-size: 0.85rem; font-weight: 600;">
+                                                        {% if last_message.sender == user %}You:{% else %}{{ last_message.sender.username }}:{% endif %}
+                                                    </span>
+                                                    <span style="color: var(--muted); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ last_message.content|truncatechars:50 }}</span>
+                                                </div>
+                                            {% endif %}
+                                        {% endwith %}
+                                        
+                                        <!-- Timestamp and status -->
+                                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                                            {% if conversation.last_message_time %}
+                                                <span style="color: rgba(255,255,255,0.5); font-size: 0.8rem; font-weight: 500;">{{ conversation.last_message_time|timesince }} ago</span>
+                                            {% else %}
+                                                <span style="color: rgba(255,255,255,0.5); font-size: 0.8rem;">No messages yet</span>
+                                            {% endif %}
+                                            
+                                            <!-- Unread indicator -->
+                                            {% with conversation.messages.filter|add:"is_read=False,sender__ne="|add:user.id as unread_count %}
+                                                {% if unread_count %}
+                                                    <div style="background: var(--accent-2); color: var(--bg-900); padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.75rem; font-weight: bold;">{{ unread_count }} new</div>
+                                                {% endif %}
+                                            {% endwith %}
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Arrow indicator -->
+                                    <div class="arrow-indicator" style="color: rgba(255,255,255,0.3); font-size: 1.2rem; transition: all 0.3s ease;">→</div>
+                                </div>
+                            </a>
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            {% endfor %}
+        </div>
+        
+        <!-- Quick Actions -->
+        <div style="margin-top: 2rem; padding: 1.5rem; background: rgba(45,134,89,0.05); border-radius: 12px; border: 1px solid rgba(45,134,89,0.1);">
+            <h4 style="color: var(--accent-2); margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                <span>⚡</span> Quick Actions
+            </h4>
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                <a href="{% url 'messaging:find_users' %}" class="btn btn-secondary quick-action-btn" style="flex: 1; min-width: 200px; text-align: center; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;">🔍 Find New Members</a>
+                <a href="{% url 'projects:list' %}" class="btn btn-secondary quick-action-btn" style="flex: 1; min-width: 200px; text-align: center; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;">🚀 Browse Projects</a>
+                <a href="{% url 'events:list' %}" class="btn btn-secondary quick-action-btn" style="flex: 1; min-width: 200px; text-align: center; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;">📅 Upcoming Events</a>
+            </div>
+        </div>
+    {% else %}
+        <div style="text-align: center; padding: 3rem; background: rgba(45,134,89,0.05); border-radius: 16px; border: 1px solid rgba(45,134,89,0.1);">
+            <div style="font-size: 4rem; margin-bottom: 1rem;">💬</div>
+            <h2 style="color: var(--accent-2); margin-bottom: 0.5rem;">Start Your First Conversation!</h2>
+            <p style="color: var(--muted); margin-bottom: 2rem; font-size: 1.1rem; line-height: 1.6;">Connect with sustainability enthusiasts, collaborate on projects, and build meaningful relationships in our community.</p>
+            
+            <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-bottom: 2rem;">
+                <a href="{% url 'messaging:find_users' %}" class="btn" style="padding: 0.85rem 2rem; display: inline-flex; align-items: center; gap: 0.5rem;">👥 Browse Members</a>
+                <a href="{% url 'projects:list' %}" class="btn btn-secondary" style="padding: 0.85rem 2rem; display: inline-flex; align-items: center; gap: 0.5rem;">🚀 Join Projects</a>
+            </div>
+            
+            <!-- Tips -->
+            <div style="background: rgba(255,255,255,0.02); padding: 1.5rem; border-radius: 12px; margin-top: 2rem;">
+                <h4 style="color: var(--accent-2); margin-bottom: 1rem;">💡 Tips for Great Conversations</h4>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; text-align: left;">
+                    <div>
+                        <strong style="color: var(--accent-2);">Be Respectful</strong>
+                        <p style="color: var(--muted); font-size: 0.9rem; margin: 0.25rem 0 0 0;">Treat everyone with kindness and respect</p>
+                    </div>
+                    <div>
+                        <strong style="color: var(--accent-2);">Stay On Topic</strong>
+                        <p style="color: var(--muted); font-size: 0.9rem; margin: 0.25rem 0 0 0;">Focus on sustainability and collaboration</p>
+                    </div>
+                    <div>
+                        <strong style="color: var(--accent-2);">Share Ideas</strong>
+                        <p style="color: var(--muted); font-size: 0.9rem; margin: 0.25rem 0 0 0;">Exchange knowledge and experiences</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+
+{% endblock %}
+
+
+{% block extra_css %}
+<style>
+    /* Professional Messaging Animations */
+    .conversation-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(0,255,136,0.15), transparent);
+        transition: left 0.6s ease;
+        z-index: 1;
+    }
+    
+    .conversation-card:hover::before {
+        left: 100%;
+    }
+    
+    .conversation-card:hover {
+        transform: translateY(-6px) scale(1.01);
+        box-shadow: 
+            0 20px 60px rgba(0,0,0,0.5),
+            0 0 80px rgba(0,255,136,0.2),
+            0 0 120px rgba(0,212,255,0.15);
+        border-color: rgba(0,255,136,0.4) !important;
+    }
+    
+    .conversation-card:hover .arrow-indicator {
+        transform: translateX(8px) scale(1.2);
+        color: var(--bright-green);
+        text-shadow: 0 0 10px rgba(0,255,136,0.8);
+    }
+    
+    .conversation-card:active {
+        transform: translateY(-4px) scale(0.99);
+    }
+    
+    /* Quick Action Buttons */
+    .quick-action-btn {
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .quick-action-btn::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 0;
+        height: 0;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.2);
+        transform: translate(-50%, -50%);
+        transition: width 0.5s, height 0.5s;
+    }
+    
+    .quick-action-btn:hover::after {
+        width: 300px;
+        height: 300px;
+    }
+    
+    .quick-action-btn:hover {
+        transform: translateY(-4px) scale(1.05);
+        box-shadow: 0 10px 40px rgba(0,255,136,0.4);
+    }
+    
+    /* Avatar Pulse Animation */
+    @keyframes avatarPulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.05); }
+    }
+    
+    .conversation-card:hover img,
+    .conversation-card:hover > a > div > div:first-child > div {
+        animation: avatarPulse 1s ease-in-out infinite;
+        box-shadow: 0 0 20px rgba(0,255,136,0.5);
+    }
+    
+    /* Smooth entrance for conversation cards */
+    @keyframes slideInFromLeft {
+        0% {
+            opacity: 0;
+            transform: translateX(-50px) rotate(-2deg);
+        }
+        100% {
+            opacity: 1;
+            transform: translateX(0) rotate(0);
+        }
+    }
+    
+    .conversation-card {
+        animation: slideInFromLeft 0.5s ease-out backwards;
+    }
+    
+    .conversation-card:nth-child(1) { animation-delay: 0.1s; }
+    .conversation-card:nth-child(2) { animation-delay: 0.2s; }
+    .conversation-card:nth-child(3) { animation-delay: 0.3s; }
+    .conversation-card:nth-child(4) { animation-delay: 0.4s; }
+    .conversation-card:nth-child(5) { animation-delay: 0.5s; }
+    .conversation-card:nth-child(n+6) { animation-delay: 0.6s; }
+    
+    /* Button hover effects */
+    .btn {
+        position: relative;
+        z-index: 1;
+    }
+    
+    /* Prevent button disappearing on hover */
+    .btn, .btn-secondary {
+        pointer-events: auto !important;
+    }
+    
+    /* Glow effect on hover */
+    @keyframes glowPulse {
+        0%, 100% {
+            box-shadow: 0 4px 20px rgba(0,255,136,0.3), 0 0 40px rgba(0,119,190,0.2);
+        }
+        50% {
+            box-shadow: 0 6px 30px rgba(0,255,136,0.5), 0 0 60px rgba(0,212,255,0.4);
+        }
+    }
+    
+    .btn:hover {
+        animation: glowPulse 2s ease-in-out infinite;
+    }
+</style>
+{% endblock %}

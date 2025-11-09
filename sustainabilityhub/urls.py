@@ -1,0 +1,39 @@
+from django.contrib import admin
+from django.urls import path, include
+from django.conf import settings
+from django.conf.urls.static import static
+from django.shortcuts import render
+from django.contrib.auth.decorators import user_passes_test
+from django.contrib.auth import views as auth_views
+from forums.views import home_view
+from accounts import views
+
+# Customize admin site
+admin.site.site_header = "Sustainability Hub Administration"
+admin.site.site_title = "Admin Portal"
+admin.site.index_title = "Welcome to Sustainability Hub Admin"
+
+@user_passes_test(lambda u: u.is_superuser)
+def admin_dashboard(request):
+    return render(request, 'admin_dashboard.html')
+
+urlpatterns = [
+    path('admin/', admin.site.urls),
+    path('admin-dashboard/', admin_dashboard, name='admin_dashboard'),
+    path('', home_view, name='home'),
+
+    path('accounts/', include('accounts.urls')),
+    path('profiles/', include('profiles.urls')),
+    path('forums/', include('forums.urls')),
+    path('resources/', include('resources.urls')),
+    path('events/', include('events.urls')),
+    path('projects/', include('projects.urls')),
+    path('messages/', include('messaging.urls')),
+    path('notifications/', include('notifications.urls')),
+    path('moderation/', include('moderation.urls')),
+    path('reports/', include('rms.urls')),
+]
+
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
